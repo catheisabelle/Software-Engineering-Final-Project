@@ -22,6 +22,7 @@ const int  MOTOR_SPEED       = 180;     // 0-255
 const unsigned long MOTOR_TIMEOUT_MS = 10000;
 const unsigned long HOLD_TIME_MS     = 2000;
 const unsigned long ZONE_RECHECK_MS  = 500;
+const unsigned long BLOCK_WAIT_MS    = 5000;   // wait before re-checking a blockage
 const unsigned long DEBOUNCE_MS      = 50;
 const unsigned long BEEP_MS          = 300;
 const int  MAX_STOCK = 99;
@@ -34,6 +35,7 @@ const int BUZZER_OFF  = HIGH;
 const int IDLE    = 0;
 const int RUNNING = 1;
 const int HOLD    = 2;
+const int BLOCKED = 3;   // belt stopped, waiting to re-check
 
 const int ZONE_CLEAR    = 0;
 const int ZONE_OCCUPIED = 1;
@@ -48,6 +50,7 @@ int stock = 0;
 unsigned long motorStartTime = 0;
 unsigned long lastZoneCheck  = 0;
 unsigned long holdUntil      = 0;
+unsigned long recheckAt      = 0;
 unsigned long buzzerOffAt    = 0;
 
 // buttons: index 0 = deliver, 1 = remove
@@ -247,8 +250,35 @@ void runningTick() {
     lastZoneCheck = millis();
     if (checkZone() != ZONE_CLEAR) {
       stopMotor();
-      holdMessage("ZONE BLOCKED", true);
+      state = BLOCKED;
+      recheckAt = millis() + BLOCK_WAIT_MS;
+      showStatus("ZONE BLOCKED");
+      setLeds(false, true);
+      beep();
+      Serial.println(F("Zone blocked - re-check in 5 s"));
     }
+  }
+}
+
+// belt is stopped; after 5 s check the zone again
+void blockedTick() {
+  if (millis() < recheckAt) return;
+
+  showStatus("RECHECKING...");
+  Serial.println(F("Re-checking zone"));
+  delay(1000);                                  // keep the message visible
+  int zone = checkZone();
+
+  if (zone == ZONE_CLEAR) {                     // clear: green light, run again
+    startMotor();
+    state = RUNNING;
+    motorStartTime = millis();
+    lastZoneCheck = millis();
+    showStatus("CLEAR - RUNNING");
+    setLeds(true, false);
+    Serial.println(F("Zone clear - conveyor resumed"));
+  } else {                                      // still blocked: red light, buzzer, stay stopped
+    holdMessage("STILL BLOCKED", true);
   }
 }
 
@@ -292,6 +322,9 @@ void loop() {
   }
   else if (state == RUNNING) {
     runningTick();
+  }
+  else if (state == BLOCKED) {
+    blockedTick();
   }
   else if (state == HOLD) {
     if (removePressed) removeStock();
