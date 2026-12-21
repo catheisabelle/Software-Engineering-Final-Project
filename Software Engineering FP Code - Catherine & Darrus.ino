@@ -1,4 +1,5 @@
 // Smart Construction Site Coordination System
+// FR-01: the conveyor never starts if the destination zone is occupied or the ultrasonic reading is invalid.
 // Library needed: "LiquidCrystal I2C" (Frank de Brabander)
 
 #include <Wire.h>
@@ -260,7 +261,7 @@ void runningTick() {
   }
 }
 
-// belt is stopped; after 5 s check the zone again
+// belt is stopped; every 5 s check the zone again until it is clear
 void blockedTick() {
   if (millis() < recheckAt) return;
 
@@ -278,7 +279,11 @@ void blockedTick() {
     setLeds(true, false);
     Serial.println(F("Zone clear - conveyor resumed"));
   } else {                                      // still blocked: red light, buzzer, stay stopped
-    holdMessage("STILL BLOCKED", true);
+    showStatus("STILL BLOCKED");                // state stays BLOCKED, so it re-checks again
+    setLeds(false, true);
+    beep();
+    recheckAt = millis() + BLOCK_WAIT_MS;       // wait 5 s, then re-check again
+    Serial.println(F("Still blocked - re-check again in 5 s"));
   }
 }
 
