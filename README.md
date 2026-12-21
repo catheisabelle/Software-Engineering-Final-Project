@@ -1,9 +1,9 @@
 # Smart Construction Site Coordination System
-Arduino Uno prototype for COMP6100001 Software Engineering Final Project
 
 A conveyor delivers a package to a destination zone. The main safety rule (FR-01) is that **the conveyor never starts if the destination zone is occupied or the ultrasonic reading is invalid**. An IR sensor detects the package at the end of the conveyor and updates the stock count automatically.
 
 **Authors:** Catherine Isabelle Ong (2802501035) and Darrus Loamayer (2802460230)
+
 **Lecturer:** Raymond Bahana, ST., M.Sc
 
 ## Features
